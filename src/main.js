@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { createProceduralShark } from "./shark.js";
 
 const TARGET_ASPECT = 3840 / 2160;
 const TANK = { w: 12, h: 4.6, d: 7 };
@@ -34,7 +33,7 @@ function resetCamera() {
 resetCamera();
 
 // --- Lighting ---
-const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+const ambient = new THREE.AmbientLight(0xffffff, 0.25);
 scene.add(ambient);
 
 const spot = new THREE.SpotLight(0xffffff, 5.5, 60, Math.PI / 4.2, 0.36, 1.3);
@@ -43,6 +42,8 @@ spot.target.position.set(0, -1.5, 0);
 spot.castShadow = true;
 spot.shadow.mapSize.set(2048, 2048);
 spot.shadow.bias = -0.0002;
+spot.shadow.camera.near = 1;
+spot.shadow.camera.far = 30;
 scene.add(spot);
 scene.add(spot.target);
 
@@ -143,7 +144,7 @@ function buildVitrine() {
   const hw = w / 2, hh = h / 2, hd = d / 2;
 
   // White outer case material
-  const caseMat = new THREE.MeshStandardMaterial({ color: 0xfcfcfa, roughness: 0.88, metalness: 0.0 });
+  const caseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.0, emissive: 0xffffff, emissiveIntensity: 0.18 });
 
   // Aquarium glass — slight green tint; NO transmission (causes multi-transparent flickering)
   const glassMat = new THREE.MeshPhysicalMaterial({
@@ -209,6 +210,17 @@ function buildVitrine() {
 buildGallery();
 buildVitrine();
 
+// --- Shadow receiver plane (ShadowMaterial renders only the shadow cast by the GLB model) ---
+const shadowFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(TANK.w, TANK.d),
+  new THREE.ShadowMaterial({ opacity: 0.45, transparent: true, depthWrite: false }),
+);
+shadowFloor.rotation.x = -Math.PI / 2;
+shadowFloor.position.y = -(TANK.h / 2) + GLASS_T + 0.03;
+shadowFloor.receiveShadow = true;
+shadowFloor.renderOrder = 3;
+scene.add(shadowFloor);
+
 // --- Shark ---
 let sharkRoot = new THREE.Group();
 scene.add(sharkRoot);
@@ -225,14 +237,6 @@ function setSharkObject(object3d, applyCaustics = true) {
   });
   scene.add(sharkRoot);
 }
-
-const proceduralBaseMat = applyCausticsOverlay(
-  new THREE.MeshStandardMaterial({
-    color: 0x8aa0aa, roughness: 0.28, metalness: 0.0,
-    transparent: true, opacity: 0.82, side: THREE.DoubleSide,
-  }),
-);
-setSharkObject(createProceduralShark(proceduralBaseMat), true);
 
 const loader = new GLTFLoader();
 loader.load(
